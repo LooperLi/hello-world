@@ -1,0 +1,64 @@
+<view class="page">
+  <view class="header-card">
+    <view class="header-main">
+      <view class="server-line">
+        <view class="dot {{connected ? 'ok' : (hasServer ? 'bad' : 'idle')}}"></view>
+        <text class="server-text">{{!hasServer ? '未设置服务器' : (connected ? '已连接服务器' : '未连接服务器')}}</text>
+      </view>
+      <text class="server-url" wx:if="{{hasServer}}">{{serverURL}}</text>
+      <text class="server-url" wx:else>点右侧「设置」填写电脑地址</text>
+    </view>
+    <view class="header-actions">
+      <button class="mini-btn" size="mini" bindtap="refreshHealth" loading="{{checking}}">检测</button>
+      <button class="mini-btn" size="mini" bindtap="goSettings">设置</button>
+    </view>
+  </view>
+
+  <view class="choose-area">
+    <button class="choose-btn" bindtap="chooseMedia">＋ 选择照片 / 视频</button>
+    <view class="choose-hint">从相册选择，一次最多 20 个；照片和视频原样上传</view>
+  </view>
+
+  <view class="list-head" wx:if="{{counts.total > 0}}">
+    <view class="list-summary">
+      <text>共 {{counts.total}} 项 · 待上传 {{counts.pending}} · 已完成 {{counts.done}}</text>
+      <text wx:if="{{counts.failed > 0}}"> · 失败 {{counts.failed}}</text>
+    </view>
+    <text class="link" wx:if="{{counts.done > 0}}" bindtap="clearDone">清除已完成</text>
+  </view>
+
+  <view class="empty" wx:if="{{counts.total === 0}}">
+    <view class="empty-icon">↑</view>
+    <view class="empty-title">还没有要上传的照片或视频</view>
+    <view class="empty-sub">点击上方按钮从相册选择</view>
+  </view>
+
+  <view class="item-card" wx:for="{{items}}" wx:key="id">
+    <image wx:if="{{item.thumbPath}}" class="thumb" src="{{item.thumbPath}}" mode="aspectFill" />
+    <view wx:else class="thumb thumb-placeholder">{{item.fileType === 'video' ? '视频' : '图片'}}</view>
+    <view class="item-main">
+      <view class="item-name">{{item.name}}</view>
+      <view class="item-meta">
+        <text>{{item.sizeText}}</text>
+        <text class="status status-{{item.status}}">{{item.status === 'pending' ? '等待上传' : (item.status === 'uploading' ? ('上传中 ' + item.progress + '%') : (item.status === 'done' ? '已上传' : '上传失败'))}}</text>
+      </view>
+      <view class="progress" wx:if="{{item.status === 'uploading'}}">
+        <view class="progress-bar" style="width: {{item.progress}}%"></view>
+      </view>
+      <view class="result-text error-text" wx:if="{{item.status === 'failed' && item.error}}">{{item.error}}</view>
+      <view class="result-text done-text" wx:if="{{item.status === 'done' && item.serverFileName}}">已保存为 {{item.serverFileName}}</view>
+    </view>
+    <view class="item-actions">
+      <view class="action-btn" wx:if="{{item.status === 'failed'}}" bindtap="retryItem" data-id="{{item.id}}">重试</view>
+      <view class="action-btn danger" wx:if="{{item.status !== 'uploading'}}" bindtap="removeItem" data-id="{{item.id}}">移除</view>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+
+  <view class="bottom-bar">
+    <button class="upload-btn" disabled="{{uploading || counts.pending === 0}}" bindtap="startUpload">
+      {{uploading ? '正在上传…' : (counts.pending > 0 ? ('开始上传 (' + counts.pending + ')') : '开始上传')}}
+    </button>
+  </view>
+</view>

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>照片视频上传</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="上传">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0a84ff">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    background: #f2f2f7;
+    color: #1c1c1e;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(110px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; justify-content: space-between; margin: 8px 4px 14px; }
+  h1 { font-size: 26px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .pill { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #e5e5ea; color: #636366; }
+  .pill.ok { background: #d7f5dd; color: #1a7f37; }
+  .pill.bad { background: #ffe0e0; color: #c0392b; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .field { display: block; font-size: 13px; color: #6c6c70; }
+  .field input {
+    display: block; width: 100%; margin-top: 6px; padding: 11px 12px; font-size: 16px;
+    border: 1px solid #d1d1d6; border-radius: 10px; background: #fafafa; color: #1c1c1e;
+    outline: none; -webkit-appearance: none; appearance: none;
+  }
+  .field input:focus { border-color: #0a84ff; background: #fff; }
+  .hint { font-size: 13px; color: #8e8e93; margin-top: 10px; }
+  .pick {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 62px; border-radius: 12px; background: #0a84ff; color: #fff;
+    font-size: 18px; font-weight: 600; cursor: pointer; position: relative; overflow: hidden;
+  }
+  .pick:active { background: #0070e0; }
+  .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+  .list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .item { background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; word-break: break-all; }
+  .kind { font-size: 12px; color: #8e8e93; white-space: nowrap; flex-shrink: 0; }
+  .bar { height: 6px; border-radius: 999px; background: #e5e5ea; margin-top: 10px; overflow: hidden; }
+  .fill { height: 100%; width: 0%; border-radius: 999px; background: #0a84ff; transition: width .15s ease; }
+  .fill.done { background: #34c759; }
+  .fill.error { background: #ff3b30; }
+  .status { font-size: 13px; color: #6c6c70; margin-top: 8px; overflow-wrap: anywhere; }
+  .status.done { color: #1a7f37; }
+  .status.error { color: #c0392b; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .actions:empty { display: none; }
+  button { font-family: inherit; font-size: 15px; border-radius: 10px; border: none; cursor: pointer; min-height: 42px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .small { padding: 6px 12px; min-height: 34px; font-size: 13px; background: #f2f2f7; color: #1c1c1e; }
+  .small.danger { color: #c0392b; }
+  footer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(242,242,247,.92); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
+    border-top: 1px solid rgba(0,0,0,.07);
+  }
+  footer button { flex: 1; }
+  .primary { background: #0a84ff; color: #fff; font-size: 17px; font-weight: 600; }
+  .ghost { background: #e5e5ea; color: #1c1c1e; font-size: 15px; flex: 0 0 32% !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>照片视频上传</h1>
+    <span id="conn" class="pill">检查中…</span>
+  </header>
+
+  <section class="card">
+    <label class="field">访问令牌（服务器未启用令牌可留空）
+      <input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="与服务端 --token 一致">
+    </label>
+    <div class="hint">手机和电脑需连同一个 Wi-Fi。上传时请保持本页面打开并停留在前台。</div>
+  </section>
+
+  <section class="card">
+    <label class="pick">
+      <input id="picker" type="file" accept="image/*,video/*" multiple>
+      <span>选择照片 / 视频</span>
+    </label>
+    <div id="summary" class="hint">还没有选择文件</div>
+  </section>
+
+  <section id="list" class="list"></section>
+</main>
+
+<footer>
+  <button id="start" class="primary" disabled>开始上传</button>
+  <button id="clear" class="ghost" disabled>清除已完成</button>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var CHUNK = 4 * 1024 * 1024;
+  var tokenInput = document.getElementById('token');
+  var picker = document.getElementById('picker');
+  var listEl = document.getElementById('list');
+  var startBtn = document.getElementById('start');
+  var clearBtn = document.getElementById('clear');
+  var summary = document.getElementById('summary');
+  var conn = document.getElementById('conn');
+
+  var items = [];
+  var uploading = false;
+
+  try { tokenInput.value = localStorage.getItem('photouploader.token') || ''; } catch (e) {}
+  tokenInput.addEventListener('input', function () {
+    try { localStorage.setItem('photouploader.token', tokenInput.value.trim()); } catch (e) {}
+  });
+
+  function headers() {
+    var h = {};
+    var t = tokenInput.value.trim();
+    if (t) h['X-Upload-Token'] = t;
+    return h;
+  }
+
+  function fmtSize(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  function fnv(str, seed) {
+    var h = seed >>> 0;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, '0');
+  }
+
+  function uploadIdFor(file) {
+    var key = file.name + '|' + file.size + '|' + file.lastModified;
+    return 'w' + fnv(key, 0x811c9dc5) + fnv(key, 0x9e3779b1);
+  }
+
+  function guessMime(file) {
+    if (file.type) return file.type;
+    var n = file.name.toLowerCase();
+    if (/\.(jpg|jpeg)$/.test(n)) return 'image/jpeg';
+    if (n.endsWith('.png')) return 'image/png';
+    if (/\.(heic|heif)$/.test(n)) return 'image/heic';
+    if (n.endsWith('.mov')) return 'video/quicktime';
+    if (n.endsWith('.mp4')) return 'video/mp4';
+    if (n.endsWith('.gif')) return 'image/gif';
+    return 'application/octet-stream';
+  }
+
+  function statusText(item) {
+    if (item.status === 'queued') return '等待上传';
+    if (item.status === 'uploading') {
+      var pct = item.size ? Math.floor(item.uploaded / item.size * 100) : 0;
+      return '上传中 ' + pct + '%';
+    }
+    if (item.status === 'done') return '已完成';
+    if (item.status === 'error') return '失败：' + (item.error || '未知错误');
+    return '';
+  }
+
+  function updateCard(item) {
+    if (!item.el) return;
+    var pct = item.size ? Math.min(100, Math.floor(item.uploaded / item.size * 100)) : 0;
+    item.el.fill.style.width = pct + '%';
+    item.el.fill.className = 'fill' + (item.status === 'done' ? ' done' : '') + (item.status === 'error' ? ' error' : '');
+    item.el.status.textContent = statusText(item);
+    item.el.status.className = 'status' + (item.status === 'error' ? ' error' : '') + (item.status === 'done' ? ' done' : '');
+    item.el.retry.hidden = item.status !== 'error';
+    item.el.retry.disabled = uploading;
+    item.el.remove.disabled = item.status === 'uploading';
+    item.el.card.className = 'item ' + item.status;
+  }
+
+  function updateAll() {
+    items.forEach(updateCard);
+    var pending = items.filter(function (i) { return i.status === 'queued' || i.status === 'error'; }).length;
+    var done = items.filter(function (i) { return i.status === 'done'; }).length;
+    startBtn.disabled = uploading || pending === 0;
+    startBtn.textContent = uploading ? '上传中…' : (pending > 0 ? '开始上传（' + pending + '）' : '开始上传');
+    clearBtn.disabled = uploading || done === 0;
+    summary.textContent = items.length ? ('共 ' + items.length + ' 个文件，已完成 ' + done + ' 个') : '还没有选择文件';
+  }
+
+  function createCard(item) {
+    var card = document.createElement('div');
+    card.className = 'item';
+    var top = document.createElement('div');
+    top.className = 'row';
+    var name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = item.name;
+    var kind = document.createElement('span');
+    kind.className = 'kind';
+    kind.textContent = (item.mime.indexOf('video/') === 0 ? '视频 ' : '图片 ') + fmtSize(item.size);
+    top.appendChild(name);
+    top.appendChild(kind);
+    var bar = document.createElement('div');
+    bar.className = 'bar';
+    var fill = document.createElement('div');
+    fill.className = 'fill';
+    bar.appendChild(fill);
+    var status = document.createElement('div');
+    status.className = 'status';
+    var actions = document.createElement('div');
+    actions.className = 'actions';
+    var retry = document.createElement('button');
+    retry.className = 'small';
+    retry.textContent = '重试';
+    retry.hidden = true;
+    retry.addEventListener('click', function () { startUploads(); });
+    var remove = document.createElement('button');
+    remove.className = 'small danger';
+    remove.textContent = '移除';
+    remove.addEventListener('click', function () { removeItem(item); });
+    actions.appendChild(retry);
+    actions.appendChild(remove);
+    card.appendChild(top);
+    card.appendChild(bar);
+    card.appendChild(status);
+    card.appendChild(actions);
+    item.el = { card: card, fill: fill, status: status, retry: retry, remove: remove };
+    listEl.appendChild(card);
+    updateCard(item);
+  }
+
+  function addFiles(fileList) {
+    for (var i = 0; i < fileList.length; i++) {
+      var file = fileList[i];
+      if (!file || file.size === 0) continue;
+      var id = uploadIdFor(file);
+      var exists = items.some(function (x) { return x.id === id; });
+      if (exists) continue;
+      var item = {
+        id: id,
+        file: file,
+        name: file.name,
+        mime: guessMime(file),
+        size: file.size,
+        uploaded: 0,
+        status: 'queued',
+        error: '',
+        el: null
+      };
+      items.push(item);
+      createCard(item);
+    }
+    updateAll();
+  }
+
+  function removeItem(item) {
+    if (item.status === 'uploading') return;
+    items = items.filter(function (i) { return i !== item; });
+    if (item.el) item.el.card.remove();
+    updateAll();
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function apiJson(res) {
+    return res.json().catch(function () { return null; }).then(function (data) {
+      if (!res.ok) {
+        var err = new Error((data && data.error) ? data.error : ('HTTP ' + res.status));
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data || {};
+    });
+  }
+
+  function initUpload(item) {
+    return fetch('/api/uploads', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, headers()),
+      body: JSON.stringify({
+        id: item.id,
+        fileName: item.name,
+        mimeType: item.mime,
+        size: item.size,
+        chunkSize: CHUNK
+      })
+    }).then(apiJson).then(function (data) {
+      var received = Number(data.received);
+      item.uploaded = Math.min(item.size, Math.max(0, isNaN(received) ? 0 : received));
+      if (data.completed) {
+        item.uploaded = item.size;
+        return true;
+      }
+      return false;
+    });
+  }
+
+  function putChunk(item, offset, blob) {
+    return fetch('/api/uploads/' + encodeURIComponent(item.id) + '/chunks?offset=' + offset, {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, headers()),
+      body: blob
+    }).then(function (res) {
+      if (res.status === 409) {
+        return res.json().catch(function () { return {}; }).then(function (conflict) {
+          var received = Number(conflict.received);
+          if (!isNaN(received)) item.uploaded = Math.min(item.size, Math.max(0, received));
+          return false;
+        });
+      }
+      return apiJson(res).then(function (data) {
+        var received2 = Number(data.received);
+        item.uploaded = Math.min(item.size, Math.max(item.uploaded, isNaN(received2) ? offset + blob.size : received2));
+        return true;
+      });
+    });
+  }
+
+  function uploadItem(item) {
+    item.status = 'uploading';
+    item.error = '';
+    updateAll();
+    return initUpload(item).then(function (alreadyDone) {
+      if (alreadyDone) return;
+
+      function next() {
+        if (item.uploaded >= item.size) return Promise.resolve();
+        var offset = item.uploaded;
+        var blob = item.file.slice(offset, Math.min(item.size, offset + CHUNK));
+        var attempt = 0;
+
+        function attemptChunk() {
+          attempt++;
+          return putChunk(item, offset, blob).then(function (ok) {
+            updateAll();
+            if (!ok) return next();
+            if (item.uploaded > offset) return next();
+            // 服务器没前进（异常情况），重试
+            if (attempt >= 4) throw new Error('分片上传未生效');
+            return sleep(800 * attempt).then(attemptChunk);
+          }).catch(function (err) {
+            if (attempt >= 4) throw err;
+            updateAll();
+            return sleep(800 * attempt).then(function () {
+              return initUpload(item).then(function () { updateAll(); });
+            }).then(function () {
+              return next();
+            });
+          });
+        }
+
+        return attemptChunk();
+      }
+
+      return next().then(function () {
+        return fetch('/api/uploads/' + encodeURIComponent(item.id) + '/complete', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, headers()),
+          body: '{}'
+        }).then(apiJson);
+      });
+    }).then(function () {
+      item.uploaded = item.size;
+      item.status = 'done';
+      updateAll();
+    }).catch(function (err) {
+      item.status = 'error';
+      if (err && err.status === 401) item.error = '访问令牌错误';
+      else item.error = (err && err.message) ? err.message : String(err);
+      updateAll();
+    });
+  }
+
+  function startUploads() {
+    if (uploading) return;
+    uploading = true;
+    updateAll();
+    var snapshot = items.slice();
+    var index = 0;
+    function loop() {
+      if (index >= snapshot.length) return Promise.resolve();
+      var item = snapshot[index++];
+      if (items.indexOf(item) === -1) return loop();
+      if (item.status !== 'queued' && item.status !== 'error') return loop();
+      return uploadItem(item).then(loop);
+    }
+    loop().then(function () {
+      uploading = false;
+      updateAll();
+    });
+  }
+
+  picker.addEventListener('change', function () {
+    addFiles(picker.files || []);
+    picker.value = '';
+  });
+  startBtn.addEventListener('click', startUploads);
+  clearBtn.addEventListener('click', function () {
+    items.slice().forEach(function (item) {
+      if (item.status === 'done') removeItem(item);
+    });
+  });
+
+  window.addEventListener('beforeunload', function (e) {
+    var busy = items.some(function (i) { return i.status === 'uploading'; });
+    if (busy) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  fetch('/api/health').then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.ok) {
+      conn.textContent = '连接正常';
+      conn.className = 'pill ok';
+    } else {
+      conn.textContent = '连接异常';
+      conn.className = 'pill bad';
+    }
+  }).catch(function () {
+    conn.textContent = '无法连接';
+    conn.className = 'pill bad';
+  });
+
+  updateAll();
+})();
+</script>
+</body>
+</html>

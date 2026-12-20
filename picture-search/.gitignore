@@ -1,0 +1,10 @@
+build/
+.DS_Store
+*.ipa
+PhotoUploader.xcodeproj/
+Info.plist
+uploads/
+.smoke-tmp/
+__pycache__/
+*.pyc
+miniprogram/project.private.config.json
